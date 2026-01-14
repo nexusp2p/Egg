@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EAGLE-EYE GLOBAL</title>
+    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root { --neon: #00ffcc; --bg: #05080a; --panel: #0f172a; }
+        body { background: var(--bg); color: #fff; font-family: 'Inter', sans-serif; margin: 0; padding-bottom: 90px; overflow-x: hidden; }
+        .p-20 { padding: 20px; }
+        .wallet-card { background: linear-gradient(135deg, #00ffcc, #0284c7); color: #000; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,255,204,0.3); }
+        .glass-card { background: var(--panel); border: 1px solid #1e293b; padding: 20px; border-radius: 15px; margin-bottom: 15px; }
+        input, select { width: 100%; padding: 14px; margin: 8px 0; background: #020617; border: 1px solid #334155; color: #fff; border-radius: 8px; box-sizing: border-box; }
+        .btn-main { background: var(--neon); color: #000; padding: 18px; width: 100%; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; text-transform: uppercase; }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 9999; justify-content: center; align-items: center; }
+        .modal-content { background: var(--panel); width: 85%; max-height: 80vh; overflow-y: auto; padding: 25px; border-radius: 20px; border: 1px solid var(--neon); }
+        .spinner { width: 45px; height: 45px; border: 4px solid rgba(0,255,204,0.1); border-top: 4px solid var(--neon); border-radius: 50%; animation: spin 0.8s infinite linear; margin: 0 auto 15px; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: #000; display: flex; justify-content: space-around; padding: 18px 0; border-top: 1px solid #1e293b; }
+        .nav-item { color: #475569; font-size: 10px; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        .active { color: var(--neon); }
+    </style>
+</head>
+<body>
+
+<div id="loader-modal" class="modal"><div class="modal-content"><div class="spinner"></div><h4 id="loader-text" style="color:var(--neon)">HANDSHAKING...</h4></div></div>
+<div id="info-modal" class="modal"><div class="modal-content"><h2 id="info-title" style="color:var(--neon)"></h2><div id="info-body" style="text-align:left; font-size:13px; line-height:1.6; color:#94a3b8"></div><button class="btn-main" style="margin-top:20px" onclick="closeInfo()">CLOSE</button></div></div>
+
+<div id="login-screen" style="height:100vh; display:flex; flex-direction:column; justify-content:center; padding:40px; text-align:center;">
+    <h1 onclick="triggerAdmin()" style="color:var(--neon); font-size:35px; letter-spacing:8px;">EAGLE-EYE</h1>
+    <p style="color:#64748b; font-size:12px; margin-bottom:20px;">GLOBAL RECOVERY TERMINAL</p>
+    <input type="tel" id="login-phone" placeholder="ENTER UID (PHONE)">
+    <button class="btn-main" onclick="handleAuth()">INITIALIZE ACCESS</button>
+    <div style="margin-top:25px; font-size:10px; color:#475569;">
+        <span onclick="showInfo('about')">ABOUT</span> | <span onclick="showInfo('tos')">TOS</span> | <span onclick="showInfo('privacy')">PRIVACY</span>
+    </div>
+</div>
+
+<div id="main-app" style="display:none;">
+    <div class="p-20">
+        <div class="wallet-card">
+            <small id="broadcast" style="font-weight:bold;"></small>
+            <div style="font-size: 38px; font-weight: 900;"><span id="sym"></span><span id="bal-val">0.00</span></div>
+            <div style="font-size: 10px; opacity:0.8;">UID: <span id="uid-val"></span></div>
+        </div>
+
+        <div id="tab-home">
+            <h3 style="color:var(--neon)">Forensic Recovery</h3>
+            <input type="text" id="imei" placeholder="IMEI">
+            <div style="display:flex; gap:10px;"><input type="number" id="mcc" placeholder="MCC"><input type="number" id="mnc" placeholder="MNC"></div>
+            <div style="display:flex; gap:10px;"><input type="number" id="lac" placeholder="LAC"><input type="number" id="cid" placeholder="CID"></div>
+            <button class="btn-main" onclick="executeForensic()">GENERATE REPORT</button>
+        </div>
+
+        <div id="tab-fund" style="display:none;">
+            <h3 style="color:var(--neon)">Funding Center</h3>
+            <button class="btn-main" onclick="payWithPaystack()" style="background:#fff; margin-bottom:15px;">AUTO-FUND PAYSTACK</button>
+            <div class="glass-card">
+                <select id="manual-choice" onchange="toggleManualInputs()">
+                    <option value="BANK">BANK TRANSFER PROOF</option>
+                    <option value="USDT">USDT (CRYPTO) PROOF</option>
+                </select>
+                <input type="number" id="manual-amt" placeholder="Amount Sent">
+                <div id="bank-inputs">
+                    <input type="text" id="u-bank-name" placeholder="Your Bank Name">
+                    <input type="text" id="u-bank-acc" placeholder="Your Account Number">
+                    <input type="text" id="u-bank-holder" placeholder="Account Holder Name">
+                </div>
+                <div id="crypto-inputs" style="display:none;">
+                    <input type="text" id="u-txid" placeholder="Transaction ID (TXID)">
+                </div>
+                <button class="btn-main" style="background:#222; color:#fff;" onclick="submitManual()">SUBMIT PROOF</button>
+            </div>
+        </div>
+
+        <div id="tab-admin" style="display:none;">
+            <h3 style="color:#ef4444">ADMIN HUD</h3>
+            <div id="pending-list" style="font-size:12px; margin-bottom:15px;"></div>
+            <div class="glass-card">
+                <h4>GLOBAL SETTINGS</h4>
+                <input type="number" id="cfg-fee-ngn" placeholder="Report Fee (NGN)">
+                <input type="number" id="cfg-fee-usd" placeholder="Report Fee (USD)">
+                <input type="text" id="cfg-bank-name" placeholder="Admin Bank Name">
+                <input type="text" id="cfg-bank-acc" placeholder="Admin Account No.">
+                <input type="text" id="cfg-bank-owner" placeholder="Admin Owner Name">
+                <input type="text" id="cfg-usdt" placeholder="Admin USDT Address">
+                <button class="btn-main" onclick="saveAdminSettings()">SYNC GRID</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="nav-bar" id="app-nav" style="display:none;">
+    <div class="nav-item active" onclick="showTab('home', this)">REPORT</div>
+    <div class="nav-item" onclick="showTab('fund', this)">WALLET</div>
+    <div id="nav-admin" class="nav-item" style="display:none;" onclick="showTab('admin', this)">ADMIN</div>
+    <div class="nav-item" onclick="location.reload()" style="color:#ef4444;">EXIT</div>
+</div>
+
+<script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyjCd7dEp8xLmN6YiZ7xIA0VBaIXXpXYbEsGNx7rwRz8YHVerMnXdl3DmHUpMJj-1EK/exec";
+    let currentUser = null, taps = 0;
+
+    function triggerAdmin() { 
+        taps++; 
+        if(taps>=6) {
+            const p = prompt("AUTHENTICATE:");
+            showLoader("VERIFYING...");
+            fetch(`${GAS_URL}?action=admin_login&pass=${p}`).then(r=>r.json()).then(res => {
+                hideLoader();
+                if(res.status === "AUTHORIZED") { document.getElementById('nav-admin').style.display='block'; showTab('admin'); }
+                else alert("DENIED");
+            });
+            taps = 0;
+        }
+    }
+
+    function toggleManualInputs() {
+        const mode = document.getElementById('manual-choice').value;
+        document.getElementById('bank-inputs').style.display = mode === 'BANK' ? 'block' : 'none';
+        document.getElementById('crypto-inputs').style.display = mode === 'USDT' ? 'block' : 'none';
+    }
+
+    function showLoader(t) { document.getElementById('loader-text').innerText = t; document.getElementById('loader-modal').style.display = 'flex'; }
+    function hideLoader() { document.getElementById('loader-modal').style.display = 'none'; }
+
+    function showInfo(type) {
+        const data = {
+            about: { t: "ABOUT US", b: "Eagle-Eye Global is a forensic recovery service specializing in satellite triangulation for stolen mobile assets." },
+            tos: { t: "TERMS", b: "All data is provided for law enforcement cooperation. Fees are non-refundable once reports are generated." },
+            privacy: { t: "PRIVACY", b: "We do not store IMEI or location logs. All forensic data is wiped after each session." }
+        };
+        document.getElementById('info-title').innerText = data[type].t;
+        document.getElementById('info-body').innerText = data[type].b;
+        document.getElementById('info-modal').style.display = 'flex';
+    }
+    function closeInfo() { document.getElementById('info-modal').style.display = 'none'; }
+
+    function handleAuth() {
+        showLoader("LOGGING IN...");
+        currentUser = document.getElementById('login-phone').value;
+        fetch(`${GAS_URL}?action=login&phone=${currentUser}`).then(r=>r.json()).then(res => {
+            hideLoader();
+            document.getElementById('login-screen').style.display='none';
+            document.getElementById('main-app').style.display='block';
+            document.getElementById('app-nav').style.display='flex';
+            updateUI(res);
+        });
+    }
+
+    function updateUI(res) {
+        document.getElementById('bal-val').innerText = res.bal;
+        document.getElementById('sym').innerText = res.curr === "USD" ? "$" : "₦";
+        document.getElementById('broadcast').innerText = res.config.Broadcast;
+    }
+
+    function payWithPaystack() {
+        let handler = PaystackPop.setup({
+            key: 'pk_live_xxxx', email: currentUser+'@e-eye.com', amount: 500000,
+            callback: (r) => { 
+                showLoader("VERIFYING...");
+                fetch(`${GAS_URL}?action=verify_paystack&ref=${r.reference}&phone=${currentUser}`).then(()=>location.reload());
+            }
+        });
+        handler.openIframe();
+    }
+
+    function submitManual() {
+        showLoader("UPLOADING...");
+        const mode = document.getElementById('manual-choice').value;
+        const q = `&action=submit_proof&phone=${currentUser}&amount=${document.getElementById('manual-amt').value}&method=${mode}` +
+                  `&b_name=${document.getElementById('u-bank-name').value}&b_acc=${document.getElementById('u-bank-acc').value}` +
+                  `&b_owner=${document.getElementById('u-bank-holder').value}&txid=${document.getElementById('u-txid').value}`;
+        fetch(`${GAS_URL}`+q).then(()=> { hideLoader(); alert("Sent to Admin!"); });
+    }
+
+    function executeForensic() {
+        showLoader("TRIANGULATING...");
+        const q = `&phone=${currentUser}&mcc=${document.getElementById('mcc').value}&mnc=${document.getElementById('mnc').value}&lac=${document.getElementById('lac').value}&cid=${document.getElementById('cid').value}`;
+        fetch(`${GAS_URL}?action=forensic_search`+q).then(r=>r.json()).then(res => {
+            hideLoader();
+            if(res.status === "SUCCESS") {
+                const { jsPDF } = window.jspdf; const doc = new jsPDF();
+                doc.setFillColor(15, 23, 42); doc.rect(0,0,210,40,'F');
+                doc.setTextColor(0,255,204); doc.text("RECOVERY REPORT", 105, 25, {align:"center"});
+                doc.autoTable({startY:45, head:[['FIELD','VALUE']], body:[['IMEI',document.getElementById('imei').value],['GPS',`${res.lat}, ${res.lon}`]]});
+                doc.addImage(res.map_img, 'JPEG', 20, doc.lastAutoTable.finalY+10, 170, 90);
+                doc.save(`REPORT.pdf`);
+            } else alert("Error: Check Balance.");
+        });
+    }
+
+    function showTab(t, el) {
+        ['home','fund','admin'].forEach(x => document.getElementById('tab-'+x).style.display = x===t?'block':'none');
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active')); el.classList.add('active');
+        if(t==='admin') loadPending();
+    }
+
+    function loadPending() {
+        fetch(`${GAS_URL}?action=get_pending&email=${ADMIN_EMAIL}`).then(r=>r.json()).then(res => {
+            let h = "<h4>DEPOSITS</h4>";
+            res.data.forEach((r, i) => { 
+                if(i>0 && r[8] === "PENDING") {
+                    const info = r[3] === "BANK" ? `BANK: ${r[4]} | ACC: ${r[5]} | NAME: ${r[6]}` : `TXID: ${r[7]}`;
+                    h += `<div style='border-bottom:1px solid #333; padding:10px;'>${r[1]} - ₦${r[2]}<br><small>${info}</small><br><button onclick="approveFund('${r[1]}', ${r[2]}, ${i})">APPROVE</button></div>`;
+                }
+            });
+            document.getElementById('pending-list').innerHTML = h;
+        });
+    }
+
+    function approveFund(ph, am, row) {
+        showLoader("CREDITING...");
+        fetch(`${GAS_URL}?action=approve_fund&email=${ADMIN_EMAIL}&target_phone=${ph}&amount=${am}&row=${row}`).then(()=> { hideLoader(); loadPending(); });
+    }
+
+    function saveAdminSettings() {
+        showLoader("SAVING...");
+        const q = `&action=update_settings&email=${ADMIN_EMAIL}&fee_ngn=${document.getElementById('cfg-fee-ngn').value}&fee_usd=${document.getElementById('cfg-fee-usd').value}&bank_name=${document.getElementById('cfg-bank-name').value}&bank_acc=${document.getElementById('cfg-bank-acc').value}&bank_owner=${document.getElementById('cfg-bank-owner').value}&usdt=${document.getElementById('cfg-usdt').value}`;
+        fetch(`${GAS_URL}`+q).then(()=> { hideLoader(); alert("Settings Saved!"); });
+    }
+</script>
+</body>
+</html>
